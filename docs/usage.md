@@ -36,6 +36,7 @@
 - 保存、磁盘比对或重开阶段失败不自动回滚；此时文件可能已写入。默认不保存，结构创建不进入 Agent 撤销栈。
 - MCP 编辑器错误仍使用 `isError=true`，`structuredContent` 与文本 JSON 保留 `{ok:false, action, error:{code,message,details}}`。`details` 可包含 `stage`、`differences` 和回滚状态；旧错误没有这些字段时保留空值。成功结果形状不变。
 - `fgui_list_items` 返回包含包信息和资源列表的对象，而非裸数组；通过 `items` 读取资源，通过 `package` 读取包信息。
+- 当组件中包含失效/未解析的悬空资源引用时，`fgui_get_tree`、按资源 URL 查找对象与对象读回校验会安全容错并将该节点的 `resourceURL` 返回为 `null`，避免单个坏引用导致整棵对象树不可读。
 
 ### 写入、验证与撤销
 

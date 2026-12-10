@@ -533,7 +533,7 @@ function setup() {
   // 内存对象不重建就等于假装 reload 什么都没发生。
   GetPackage:id=>{if(String(id)!==pkg.id)return null;if(pkg.disposed){pkg.disposed=false;const r=reopenPackageFromDisk();pkg=r;return r;}return pkg;},
   GetPackageByName:name=>name===pkg.name?pkg:null,GetItem:(pid,id)=>packageItems.find(i=>i.id===id)||branchItems.find(i=>i.id===id)||null,GetSettings:name=>name==='Publish'?globalSettings:null,SetChanged(){},Save(){}},docView};
- ctx=vm.createContext({exports:{},CS:{FairyEditor:{App:app,FPackageItemType:{IMAGE:'image',FONT:'font',SOUND:'sound',MOVIECLIP:'movieclip',FOLDER:'folder',COMPONENT:'component',GetFileType:p=>p.endsWith('.wav')||p.endsWith('.mp3')?'sound':p.endsWith('.ttf')||p.endsWith('.fnt')?'font':'image'},FTransition:{GetAllowType:()=>true},DependencyQuery:function(){return makeDependencyQuery();},BuilderUtil:{GetMD5HashFromFile:p=>{const key=String(p);if(!(key in files))throw Error('file not readable: '+key);return crypto.createHash('md5').update(Buffer.from(String(files[key]),'utf8')).digest('hex');}},AssetSizeUtil:{GetSize:p=>{const key=String(p);const item=[...packageItems,...branchItems].find(i=>i&&i.file===key);if(!(key in files)||!item)throw Error('image not readable: '+key);return {width:Number(item.width)||0,height:Number(item.height)||0,type:'png',bitDepth:8,colorType:6};}},AtlasSettings:function(){return makeAtlasSettings('');},PackSettings:function(){return makePackSettings();},ListItemData:function(){},FList:{SINGLE_COLUMN:'column',SINGLE_ROW:'row',FLOW_HZ:'flow_hz',FLOW_VT:'flow_vt',PAGINATION:'pagination'},FGroup:{HORIZONTAL:'hz',VERTICAL:'vt'},FController:function(){const c=makeController('',[]);return c;}},UnityEngine:{Application:{runInBackground:false},Color,Vector2:function(x,y){this.x=x;this.y=y;}},System:{Text:{UTF8Encoding:function(bom){this.bom=!!bom;}},IO:{File:{Exists:p=>p in files,ReadAllText:p=>String(files[p]||'').replace(/^\uFEFF/,''),ReadAllBytes:p=>{const b=Buffer.from(String(files[p]||''),'utf8');return {Length:b.length,get_Item:i=>b[i]};},WriteAllText:(p,t)=>{files[p]=String(t);}},Directory:{Exists:p=>branchDirectories.has(String(p)),GetDirectories:p=>{const prefix=String(p).replace(/\/$/,'')+'/';const found=[...branchDirectories].filter(d=>d.startsWith(prefix)&&d.slice(prefix.length).indexOf('/')<0);return {Length:found.length,get_Item:i=>found[i],GetValue:i=>found[i]};},GetFiles:()=>({Length:0,get_Item:()=>null,GetValue:()=>null}),CreateDirectory:p=>{branchDirectories.add(String(p).replace(/\/$/,''));return {};}},Path:{Combine:(...parts)=>parts.join('/'),GetFullPath:p=>p,IsPathRooted:p=>p.startsWith('/')||/^[A-Za-z]:/.test(p),GetFileName:p=>p.split('/').pop(),GetFileNameWithoutExtension:p=>p.split('/').pop().replace(/\.[^.]+$/,''),GetExtension:p=>{const i=p.lastIndexOf('.');return i<0?'':p.slice(i);}},FileInfo:function(p){const key=String(p);Object.defineProperty(this,'Length',{get(){if(!(key in files))throw Error('file not found: '+key);return Buffer.byteLength(String(files[key]),'utf8');}});},SearchOption:{}}},FairyGUI:{Utils:{XML}}},require:name=>name==='puerts'?{$promise:v=>Promise.resolve(v),$typeof:()=>({})}:{},console});
+ ctx=vm.createContext({exports:{},CS:{FairyEditor:{App:app,FObjectType:{MOVIECLIP:'movieclip'},FPackageItemType:{IMAGE:'image',FONT:'font',SOUND:'sound',MOVIECLIP:'movieclip',FOLDER:'folder',COMPONENT:'component',GetFileType:p=>p.endsWith('.wav')||p.endsWith('.mp3')?'sound':p.endsWith('.ttf')||p.endsWith('.fnt')?'font':'image'},FTransition:{GetAllowType:()=>true},DependencyQuery:function(){return makeDependencyQuery();},BuilderUtil:{GetMD5HashFromFile:p=>{const key=String(p);if(!(key in files))throw Error('file not readable: '+key);return crypto.createHash('md5').update(Buffer.from(String(files[key]),'utf8')).digest('hex');}},AssetSizeUtil:{GetSize:p=>{const key=String(p);const item=[...packageItems,...branchItems].find(i=>i&&i.file===key);if(!(key in files)||!item)throw Error('image not readable: '+key);return {width:Number(item.width)||0,height:Number(item.height)||0,type:'png',bitDepth:8,colorType:6};}},AtlasSettings:function(){return makeAtlasSettings('');},PackSettings:function(){return makePackSettings();},ListItemData:function(){},FList:{SINGLE_COLUMN:'column',SINGLE_ROW:'row',FLOW_HZ:'flow_hz',FLOW_VT:'flow_vt',PAGINATION:'pagination'},FGroup:{HORIZONTAL:'hz',VERTICAL:'vt'},FController:function(){const c=makeController('',[]);return c;}},UnityEngine:{Application:{runInBackground:false},Color,Vector2:function(x,y){this.x=x;this.y=y;}},System:{Text:{UTF8Encoding:function(bom){this.bom=!!bom;}},IO:{File:{Exists:p=>p in files,ReadAllText:p=>String(files[p]||'').replace(/^\uFEFF/,''),ReadAllBytes:p=>{const b=Buffer.from(String(files[p]||''),'utf8');return {Length:b.length,get_Item:i=>b[i]};},WriteAllText:(p,t)=>{files[p]=String(t);}},Directory:{Exists:p=>branchDirectories.has(String(p)),GetDirectories:p=>{const prefix=String(p).replace(/\/$/,'')+'/';const found=[...branchDirectories].filter(d=>d.startsWith(prefix)&&d.slice(prefix.length).indexOf('/')<0);return {Length:found.length,get_Item:i=>found[i],GetValue:i=>found[i]};},GetFiles:()=>({Length:0,get_Item:()=>null,GetValue:()=>null}),CreateDirectory:p=>{branchDirectories.add(String(p).replace(/\/$/,''));return {};}},Path:{Combine:(...parts)=>parts.join('/'),GetFullPath:p=>p,IsPathRooted:p=>p.startsWith('/')||/^[A-Za-z]:/.test(p),GetFileName:p=>p.split('/').pop(),GetFileNameWithoutExtension:p=>p.split('/').pop().replace(/\.[^.]+$/,''),GetExtension:p=>{const i=p.lastIndexOf('.');return i<0?'':p.slice(i);}},FileInfo:function(p){const key=String(p);Object.defineProperty(this,'Length',{get(){if(!(key in files))throw Error('file not found: '+key);return Buffer.byteLength(String(files[key]),'utf8');}});},SearchOption:{}}},FairyGUI:{Utils:{XML}}},require:name=>name==='puerts'?{$promise:v=>Promise.resolve(v),$typeof:()=>({})}:{},console});
  const code=fs.readFileSync(path.join(root,'plugin/main.js'),'utf8').split('App.add_onUpdate(onUpdate);')[0];
  vm.runInContext(code,ctx);
  // P9-6：插件内缩放走编辑器自带的 FairyEditor.VImage；源图尺寸走 AssetSizeUtil。
@@ -556,6 +556,8 @@ function setup() {
  ctx.getActiveDocument=()=>doc;
  ctx.resolveObject=(_,t)=>{if(t.path==='root'||t.id==='root')return doc.content;const o=objects.find(o=>o.id===t.id);if(!o)throw Error('未找到对象 ID');return o;};
  ctx.findObjectById=(_,id)=>objects.find(o=>o.id===id)||null;
+ const realDescribeObject=ctx.describeObject;
+ ctx.realDescribeObject=realDescribeObject;
  ctx.describeObject=o=>({id:o.id});ctx.describeDocument=()=>({modified:doc.isModified});
 }
 function makeDoc(){
@@ -961,6 +963,38 @@ test('insert_text does not roll back after save or disk verification failure',()
 });
 test('insert_text refuses a non-root parent',()=>{
  rejects(()=>ctx.insertText({target:{id:'text1'},text:'x',save:true}),'invalid_argument','input');
+});
+test('insert_text with explicit root target reloads the inserted text node',()=>{
+ const r=ctx.insertText({target:{path:'root'},text:'RootTarget',style:{fontSize:24,vAlign:'middle'},save:true,externalReload:true});
+ assert.equal(r.strength,'reload');
+ assert.equal(r.target.id,r.inserted.id);
+ assert.equal(r.target.path,null);
+ assert.equal(r.verification.reload.values.id,r.inserted.id);
+ assert.equal(r.verification.reload.values.vAlign,'middle');
+});
+test('stale resourceURL getters do not break describeObject, findObjectsByResourceUrl, or verifiedObjectValues',()=>{
+ const brokenImage={id:'broken_img',name:'brokenImg',objectType:'image',x:0,y:0,width:10,height:10,scaleX:1,scaleY:1,rotation:0,alpha:1,visible:true,touchable:true,grayed:false,enabled:true,locked:false,text:'',icon:'',
+  get resourceURL(){throw Error('FairyEditor.ResourceRef.GetURL failed');}};
+ const brokenMovieClip={id:'broken_mc',name:'brokenMc',objectType:'movieclip',playing:false,frame:0,frameCount:undefined,x:0,y:0,width:10,height:10,scaleX:1,scaleY:1,rotation:0,alpha:1,visible:true,touchable:true,grayed:false,enabled:true,locked:false,text:'',icon:'',
+  get resourceURL(){throw Error('FairyEditor.ResourceRef.GetURL failed');}};
+ const validObj=objects.find(o=>o.resourceURL);
+ objects.unshift(brokenImage,brokenMovieClip);
+ const stubDescribeObject=ctx.describeObject;
+ ctx.describeObject=ctx.realDescribeObject;
+ let tree;
+ try{tree=ctx.describeObject(doc.content,0,4);}
+ finally{ctx.describeObject=stubDescribeObject;}
+ const imgNode=tree.children.find(c=>c.id==='broken_img');
+ const mcNode=tree.children.find(c=>c.id==='broken_mc');
+ assert.equal(imgNode.resourceURL,null);
+ assert.equal(mcNode.resourceURL,null);
+ assert.equal(mcNode.frameCount,null);
+ assert.equal(tree.children.find(c=>c.id===validObj.id).resourceURL,validObj.resourceURL);
+ const matches=[];
+ ctx.findObjectsByResourceUrl(doc.content,validObj.resourceURL,matches);
+ assert.ok(matches.some(o=>o.id===validObj.id));
+ assert.equal(ctx.verifiedObjectValues(brokenImage).resourceURL,null);
+ assert.equal(ctx.verifiedObjectValues(brokenMovieClip).resourceURL,null);
 });
 // ---- 0.8.21：组件实例的扩展级 override（set_instance_override） ----
 // 语义依据真机 6.1.4 探针（tests/reports/p9-2-override-probe-live.json）：

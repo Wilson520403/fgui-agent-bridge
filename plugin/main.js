@@ -311,9 +311,9 @@ function describeObject(obj, depth, maxDepth) {
         result.playing = Boolean(movieClip.playing);
         result.frame = Number(movieClip.frame);
         result.frameCount = movieClip.frameCount === undefined ? null : Number(movieClip.frameCount);
-        if ((result.frameCount === null || !Number.isFinite(result.frameCount)) && obj.resourceURL) {
+        if ((result.frameCount === null || !Number.isFinite(result.frameCount)) && result.resourceURL) {
             try {
-                const resource = resolveItem({ url: obj.resourceURL });
+                const resource = resolveItem({ url: result.resourceURL });
                 const asset = resource.GetAsset();
                 if (asset && asset.animation)
                     result.frameCount = Number(asset.animation.frameCount);
@@ -1505,7 +1505,7 @@ function genericObjectValue(obj, key) {
     }
 }
 function verifiedObjectValues(obj) {
-    const value = { id: obj.id || "", name: obj.name || "", type: String(obj.objectType || "unknown").toLowerCase(), resourceURL: String(obj.objectType).toLowerCase() === "loader" ? (obj.url || null) : (obj.resourceURL || null) };
+    const value = { id: obj.id || "", name: obj.name || "", type: String(obj.objectType || "unknown").toLowerCase(), resourceURL: String(obj.objectType).toLowerCase() === "loader" ? (obj.url || null) : safeResourceURL(obj) };
     for (const key of VERIFIED_TEXT_KEYS) {
         const property = TEXT_MEMBER_ALIASES[key] || key;
         if (key === "color" || key === "strokeColor" || key === "shadowColor")
@@ -4056,7 +4056,7 @@ function insertText(params) {
     const inserted = { id: String(obj.id), name: String(obj.name || ""), nameRequested,
         nameAdjusted: nameRequested !== null && String(obj.name) !== nameRequested, type: "text", applied };
     try {
-        const result = writeVerification(doc, obj, {}, after, params, expected);
+        const result = writeVerification(doc, obj, {}, after, { ...params, target: { id: inserted.id } }, expected);
         return withRounded({ ...result, inserted, creationPath: "Document.InsertObject", propertyWritePath: WRITE_PATH_MODEL }, geometry.rounded);
     }
     catch (error) {
