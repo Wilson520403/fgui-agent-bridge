@@ -14,7 +14,7 @@ description: 当通过 MCP、CLI 或源码使用和维护独立 FGUI Agent Bridg
 - 插件包与最小宿主类型：`plugin/package.json`、`plugin/types/`
 - Python/MCP/CLI 真源：`src/fairygui_agent/`
 - 版本必须同步：`plugin/package.json`、`pyproject.toml`、`src/fairygui_agent/__init__.py`、`plugin/main.ts`、`plugin/main.js`
-- 工程文档真源：`README.md`
+- 工程文档真源：`README.md`（英文默认）与 `README.zh-CN.md`（简体中文），二者需保持同步
 - 当前能力参考：[references/current-capabilities.md](references/current-capabilities.md)
 - 业务工程同步入口：`scripts/sync_to_project.py`
 

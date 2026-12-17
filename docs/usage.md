@@ -1,6 +1,6 @@
 # 使用参考
 
-返回 [README](../README.md)。CLI 完整参数见 `uv run fgui-agent --help`；MCP 参数以客户端工具 schema 为准。
+返回 [English README](../README.md) · [简体中文 README](../README.zh-CN.md)。CLI 完整参数见 `uv run fgui-agent --help`；MCP 参数以客户端工具 schema 为准。
 
 ## MCP 工具一览
 
