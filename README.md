@@ -13,22 +13,6 @@ FairyGUI Agent Bridge provides tools for component creation, UI layout, asset ma
 
 [Quick Start](#quick-start) · [Usage Examples](#usage-examples) · [Tool & Behavior Reference (zh-CN)](docs/usage.md) · [Compatibility](#compatibility-and-scope) · [Contributing](#contributing)
 
-## What's New in 0.8.28
-
-- **Client-side safety gate for legacy `insert_text`**: `BridgeClient` now blocks `insert_text` before writing any request when the target project's plugin is older than `0.8.27` (or missing the capability), preventing the `0.8.20`–`0.8.26` `CreateChild + AddChild` bug from stalling FairyGUI Editor's main loop, and prompts running `fgui-agent update --apply`. Also registers `PACKAGE_ITEM_CAPABILITIES` (`>= 0.8.22`) in the optional capability guard.
-- **Wall-clock request polling fallback**: `onUpdate()` now polls the request queue whenever either `POLL_INTERVAL_FRAMES` (6 frames) or `POLL_MAX_INTERVAL_MS` (`250ms` wall clock) elapses, preventing command timeouts when macOS throttles Editor frame rate in the background.
-- **Component `mask` / `reversedMask` and text `singleLine`**:
-  - `set_property` now supports root-component `mask` (direct non-group child object ID, or `""` / `null` to clear) and `reversedMask` (requires an active `mask`, since FairyGUI does not serialize `reversedMask` without a `mask`), with full XML & `external_reload` verification and `get_tree` readout.
-  - `get_text_style`, `set_text_style`, and `insert_text` now support `singleLine` (boolean) with full XML & `external_reload` verification.
-- **Clearer `replace_object_resource` `expected_type` guidance**: CLI `--help`, MCP docs, and plugin error messages now explicitly distinguish the **target package resource type** (`image` / `component`) from the host object type (such as `loader`).
-
-## What's Fixed in 0.8.27
-
-- Text creation now uses the native document entry point, fixing vertical alignment and line-gap field mapping. If a failure occurs before saving, the bridge attempts to clean up the newly inserted node while preserving existing unsaved edits.
-- MCP errors preserve `isError=true` and structured error details, and the item-list response contract now matches the plugin.
-- When reading the object tree, finding objects by resource URL, or verifying object values, a single dangling resource reference whose `resourceURL` getter throws no longer aborts the entire tree read (degrades gracefully to `null`).
-- Added mock-host and MCP SDK regression tests; verified 9 text creation, save, and document reload runs each on Windows FairyGUI Editor 6.0.4 and 6.1.4. See [text-creation-windows.json](tests/reports/text-creation-windows.json) for scope and evidence (does not represent full coverage of all tools or long-running sessions).
-
 ## What You Can Do
 
 | Workflow | Supported Operations |

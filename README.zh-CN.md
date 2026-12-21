@@ -13,22 +13,6 @@ Bridge 提供组件创建、界面布局、资源管理、动效编辑和发布�
 
 [快速开始](#快速开始) · [使用示例](#使用示例) · [工具与行为参考](docs/usage.md) · [兼容性](#兼容性与范围) · [参与开发](#参与开发)
 
-## 0.8.28 更新
-
-- **客户端前置拦截旧插件破坏性 `insert_text`**：目标工程插件低于 `0.8.27`（或未声明能力）时，客户端在写入请求前直接拒绝 `insert_text` 并提示运行 `fgui-agent update --apply` 同步插件后重开工程，避免 `0.8.20`–`0.8.26` 的 `CreateChild + AddChild` 缺陷导致编辑器主循环停摆；同时补齐包资源管理（`0.8.22+`）的前置能力检查。
-- **低帧率轮询保护**：`onUpdate()` 改为满足 `POLL_INTERVAL_FRAMES`（6 帧）**或**距上次轮询达到 `250ms` 墙钟时间即触发 `pollRequests()`，缓解 macOS 后台低帧率引起的命令超时。
-- **组件 `mask` / `reversedMask` 与文本 `singleLine`**：
-  - `set_property` 支持根组件 `mask`（直接非 group 子对象 ID，传 `""` / `null` 清除）和 `reversedMask`（需先设置 `mask`，清除 `mask` 时同步重置），并纳入 `get_tree`、XML 及 `external_reload` 持久化校验。
-  - `get_text_style`、`set_text_style` 与 `insert_text` 支持布尔属性 `singleLine`，纳入 XML 及 `external_reload` 校验。
-- **`replace_object_resource` 的 `expected_type` 提示更清晰**：CLI `--help`、MCP 说明和插件报错明确区分**目标包资源类型**（`image` / `component`）与宿主对象类型（如 `loader`）。
-
-## 0.8.27 修复
-
-- 新建文字改用原生文档入口，修复垂直对齐和行距字段映射；保存前失败会尝试清理本次节点，保留已有未保存修改。
-- MCP 错误保留 `isError=true` 和结构化详情，资源列表返回契约与插件一致。
-- 读取对象树、按资源 URL 查找对象及对象值校验时，单个悬空资源引用导致 `resourceURL` 抛错不再中断整棵树读取（降级为 `null`）。
-- 已补模拟宿主及 MCP SDK 回归；Windows 6.0.4、6.1.4 各通过 9 次文字创建、保存及文档重开验证。范围与证据见 [文字创建验证记录](tests/reports/text-creation-windows.json)，不代表全部工具或长期后台运行已验证。
-
 ## 可以用它做什么
 
 | 工作 | 支持的操作 |
