@@ -18,7 +18,7 @@
 | **Transition 动效** | `fgui_list_transitions`、`fgui_get_transition`、`fgui_verify_transition`、`fgui_upsert_transition`、`fgui_remove_transition`、`fgui_add_transition_item`、`fgui_update_transition_item`、`fgui_remove_transition_item`、`fgui_add_keyframes`、`fgui_set_keyframe`、`fgui_duplicate_transition` | 读取与校验动效，声明式增改整段动效，原子化修改条目或关键帧，复制整条 Transition |
 | **动画预览** | `fgui_preview_animation` | 在编辑器中实时播放、暂停、停止、跳帧预览 Transition 或 MovieClip |
 | **保存与事务** | `fgui_get_history`、`fgui_undo`、`fgui_redo`、`fgui_save_document`、`fgui_save_all`、`fgui_discard_document` | 撤销/重做、保存文档或放弃未保存修改 |
-| **验证与资源引用** | `fgui_verify_document`、`fgui_replace_object_resource`（0.8.21+ 也可换组件实例的源组件）、`fgui_replace_references`、`fgui_query_references`、`fgui_query_dependencies`、`fgui_get_text_style`、`fgui_set_text_style` | 比对预期属性或整个对象树、替换资源引用、查询引用图、读写文本样式（0.8.20+ 支持 `bold`/`italic`/`underline`/`strokeSize`/`strokeColor`/`shadowX`/`shadowY`/`shadowColor`） |
+| **验证与资源引用** | `fgui_verify_document`、`fgui_replace_object_resource`（0.8.21+ 也可换组件实例的源组件）、`fgui_replace_references`、`fgui_query_references`、`fgui_query_dependencies`、`fgui_get_text_style`、`fgui_set_text_style` | 比对预期属性或整个对象树、替换资源引用、查询引用图、读写文本样式（支持 `bold`/`italic`/`underline`/`singleLine`/`strokeSize`/`strokeColor`/`shadowX`/`shadowY`/`shadowColor`） |
 | **冗余资源** | `fgui_find_unused`、`fgui_find_duplicate` | 找出没有被引用的资源，以及内容完全重复的文件（只读） |
 | **布局与控制器** | `fgui_get_list_items`、`fgui_set_list_items`、`fgui_set_list_layout`、`fgui_set_group_layout`、`fgui_set_relation`、`fgui_set_gear_display`、`fgui_list_controllers`、`fgui_set_controller` | 读取和整批更新 List 条目、修改 List/Group 布局、替换 Relation 绑定、设置 gearDisplay 联动、增删改 Controller |
 | **图集与发布** | `fgui_get_publish_settings`、`fgui_set_publish_settings`、`fgui_analyze_atlas_fit`、`fgui_clear_atlas_markers`、`fgui_publish` | 查询或修改发布设置、判断图片能否放进图集、修正图集标记、执行资源发布 |
@@ -27,9 +27,9 @@
 
 ## 使用说明与注意事项
 
-### 文字创建与失败结果（0.8.27）
+### 文字创建与失败结果（0.8.27 / 0.8.28）
 
-`fgui_insert_text` 通过 `Document.InsertObject("text")` 初始化文档节点。`style.vAlign` 对应原生 `verticalAlign`，`style.lineGap` 对应 `leading`；样式与已有文字修改接口共用校验。显式宽高优先于 `autoSize`，坐标用顶层 `x/y` 参数，不能放进 `style`。
+`fgui_insert_text` 通过 `Document.InsertObject("text")` 初始化文档节点（0.8.28 起客户端在发送请求前拦截低于 `0.8.27` 的旧插件，防止旧版 `CreateChild + AddChild` 路径导致编辑器停摆）。`style.vAlign` 对应原生 `verticalAlign`，`style.lineGap` 对应 `leading`，`style.singleLine` 控制单行；样式与已有文字修改接口共用校验。显式宽高优先于 `autoSize`，坐标用顶层 `x/y` 参数，不能放进 `style`。
 
 - 输入校验在创建前执行。原生创建、赋值或首次内存校验失败时，尝试只移除本次创建的节点，并恢复原有修改标记和选择；`details.rolledBack=true` 才表示清理完成。
 - 若原生创建在返回对象前中断，或清理失败，返回 `rolledBack=false`、`mutationMayHaveOccurred=true`，应先检查现场，不要直接重试。

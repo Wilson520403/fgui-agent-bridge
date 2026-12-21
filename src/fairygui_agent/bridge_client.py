@@ -165,6 +165,30 @@ PACKAGE_ITEM_CAPABILITIES = frozenset(
     }
 )
 
+# 已知旧版本插件存在破坏性缺陷的 Action 最低安全版本门控。
+# insert_text 在 0.8.20~0.8.26 使用 CreateChild + AddChild，会破坏 Document.OnUpdate
+# 并导致编辑器主循环停摆；0.8.27 起改用 Document.InsertObject("text") 修复。
+ACTION_MIN_VERSIONS: dict[str, tuple[str, str]] = {
+    "insert_text": (
+        "0.8.27",
+        "0.8.20~0.8.26 的 insert_text 使用 CreateChild + AddChild 会破坏编辑器主循环，必须先升级插件",
+    ),
+}
+
+
+def _parse_semver(version: Any) -> tuple[int, ...] | None:
+    if not isinstance(version, str):
+        return None
+    core = version.strip().lstrip("vV").split("-", 1)[0].split("+", 1)[0]
+    if not core:
+        return None
+    parts = core.split(".")
+    try:
+        nums = tuple(int(part) for part in parts)
+    except ValueError:
+        return None
+    return nums if len(nums) >= 2 else None
+
 
 class BridgeError(RuntimeError):
     """桥接器连接、协议或命令错误。"""
@@ -322,6 +346,7 @@ class BridgeClient:
             ATLAS_MARKER_CAPABILITIES: ("图集标记纠正", "0.8.17"),
             BRANCH_CAPABILITIES: ("分支管理", "0.8.18"),
             AUDIT_CAPABILITIES: ("资源审计", "0.8.19"),
+            PACKAGE_ITEM_CAPABILITIES: ("包资源管理", "0.8.22"),
         }
         for capability_set, (label, minimum) in optional.items():
             if action in capability_set:
@@ -332,6 +357,22 @@ class BridgeClient:
                         f"FairyGUI Agent Bridge 缺少{label}能力：{action} "
                         f"(编辑器 bridge {bridge_version})。请更新并重新加载 {minimum} 或更高版本插件。"
                     )
+
+        if action in ACTION_MIN_VERSIONS:
+            min_version, reason = ACTION_MIN_VERSIONS[action]
+            capabilities = {str(item) for item in status.get("capabilities", [])}
+            bridge_version = status.get("bridgeVersion")
+            actual_tuple = _parse_semver(bridge_version)
+            required_tuple = _parse_semver(min_version)
+            assert required_tuple is not None
+            if action not in capabilities or actual_tuple is None or actual_tuple < required_tuple:
+                version_label = str(bridge_version) if bridge_version else "unknown"
+                raise BridgeError(
+                    f"已拒绝向旧版编辑器插件发送 {action} (编辑器 bridge {version_label}，"
+                    f"最低要求 {min_version})：{reason}。"
+                    "请运行 `fgui-agent update --apply`（或 `scripts/sync_to_project.py --apply`）"
+                    "同步插件并在 FairyGUI Editor 中重新打开工程。"
+                )
 
         request_dir = context.queue_root / "requests"
         response_dir = context.queue_root / "responses"

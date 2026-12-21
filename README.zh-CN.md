@@ -9,9 +9,18 @@
 
 Bridge 提供组件创建、界面布局、资源管理、动效编辑和发布工具。支持 MCP stdio 的客户端可以调用这些工具；无需 AI 客户端时，也可以直接使用命令行。
 
-**当前版本：0.8.27** · **76 个 MCP 工具** · **主要验证环境：FairyGUI Editor 6.1.4 / macOS**
+**当前版本：0.8.28** · **76 个 MCP 工具** · **主要验证环境：FairyGUI Editor 6.1.4 / macOS**
 
 [快速开始](#快速开始) · [使用示例](#使用示例) · [工具与行为参考](docs/usage.md) · [兼容性](#兼容性与范围) · [参与开发](#参与开发)
+
+## 0.8.28 更新
+
+- **客户端前置拦截旧插件破坏性 `insert_text`**：目标工程插件低于 `0.8.27`（或未声明能力）时，客户端在写入请求前直接拒绝 `insert_text` 并提示运行 `fgui-agent update --apply` 同步插件后重开工程，避免 `0.8.20`–`0.8.26` 的 `CreateChild + AddChild` 缺陷导致编辑器主循环停摆；同时补齐包资源管理（`0.8.22+`）的前置能力检查。
+- **低帧率轮询保护**：`onUpdate()` 改为满足 `POLL_INTERVAL_FRAMES`（6 帧）**或**距上次轮询达到 `250ms` 墙钟时间即触发 `pollRequests()`，缓解 macOS 后台低帧率引起的命令超时。
+- **组件 `mask` / `reversedMask` 与文本 `singleLine`**：
+  - `set_property` 支持根组件 `mask`（直接非 group 子对象 ID，传 `""` / `null` 清除）和 `reversedMask`（需先设置 `mask`，清除 `mask` 时同步重置），并纳入 `get_tree`、XML 及 `external_reload` 持久化校验。
+  - `get_text_style`、`set_text_style` 与 `insert_text` 支持布尔属性 `singleLine`，纳入 XML 及 `external_reload` 校验。
+- **`replace_object_resource` 的 `expected_type` 提示更清晰**：CLI `--help`、MCP 说明和插件报错明确区分**目标包资源类型**（`image` / `component`）与宿主对象类型（如 `loader`）。
 
 ## 0.8.27 修复
 

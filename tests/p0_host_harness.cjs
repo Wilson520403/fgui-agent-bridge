@@ -41,6 +41,7 @@ let imageSizes;
 let createdCount,created;
 let closeMode,openMode,dropOnReload,closeCount,closeUsed;
 let transitions,packageItems,pkg,pkgSaveMode,dropTransitionOnReload;
+let rootMaskId,rootReversedMask;
 let branches,branchRoots,branchItems,branchDirectories;
 let controllers,refRegistry,depRegistry;
 let globalSettings;
@@ -455,6 +456,7 @@ function setup() {
  createdCount=0;created=[];
  closeMode='normal';openMode='normal';dropOnReload=false;closeCount=0;closeUsed=[];
  transitions=[];packageItems=[];pkgSaveMode='normal';dropTransitionOnReload=false;
+ rootMaskId='';rootReversedMask=false;
  branches=[];branchRoots={};branchItems=[];branchDirectories=new Set(['/pkg']);
  replaceCallCount=0;lastReplace=null;openDocs=new Map();
  controllers=[makeController('c1',['page0','page1'])];
@@ -467,7 +469,7 @@ function setup() {
  for(const o of objects)Object.assign(o,{scaleX:1,scaleY:1,rotation:0,alpha:1,visible:true,touchable:true,grayed:false,text:'',icon:'',GetProperty(p){return this[p];},SetProperty(p,v){this[p]=v;}});
  // 文本样式成员（真机 6.1.4 实测的成员名，见 tests/reports/p9-0-p9-1-probe-live.json）：
  // strokeSize 的缺省是 1，描边/投影色缺省是黑，投影偏移缺省 0,0。
- for(const o of objects)if(o.objectType==='text')Object.assign(o,{bold:false,italic:false,underline:false,stroke:false,strokeSize:1,strokeColor:new Color(0,0,0,1),shadow:false,shadowX:0,shadowY:0,shadowColor:new Color(0,0,0,1)});
+ for(const o of objects)if(o.objectType==='text')Object.assign(o,{bold:false,italic:false,underline:false,singleLine:false,stroke:false,strokeSize:1,strokeColor:new Color(0,0,0,1),shadow:false,shadowX:0,shadowY:0,shadowColor:new Color(0,0,0,1)});
  objects.forEach(attachLayoutMembers);
  // A nested component child: its own serialized file is out of scope for this
  // document's XML stage, which is exactly what the tree verification must skip.
@@ -562,11 +564,13 @@ function setup() {
 }
 function makeDoc(){
  const content={id:'root',name:'root',objectType:'component',resourceURL:'ui://fixture0component',transitions:makeTransitionsCollection(transitions),x:0,y:0,width:400,height:300,scaleX:1,scaleY:1,rotation:0,alpha:1,visible:true,touchable:true,grayed:false,text:'',icon:'',
-  get numChildren(){return objects.length},GetChildAt:i=>objects[i],GetChild:n=>objects.find(o=>o.name===n)||null,
+  mask:rootMaskId?(objects.find(o=>o.id===rootMaskId)||null):null,
+  reversedMask:Boolean(rootMaskId&&rootReversedMask),
+  get numChildren(){return objects.length},GetChildAt:i=>objects[i],GetChild:n=>objects.find(o=>o.name===n)||null,GetChildById:id=>objects.find(o=>o.id===id)||null,
   // 0.8.20 insert_text 的宿主面：CreateChild 只造游离对象（不进 displayList、
   // 不落盘），必须再 AddChild 才进文档——真机 6.1.4 实测（p9-0-p9-1-probe-live.json B1/B2）。
   CreateChild(xml){const n=++createdCount;const o={id:`n${n}_mock`,name:`n${n}`,objectType:'text',font:'',fontSize:12,color:new Color(1,1,1,1),align:'left',verticalAlign:'top',leading:0,letterSpacing:0,autoSize:'both',width:0,height:0,x:0,y:0,scaleX:1,scaleY:1,rotation:0,alpha:1,visible:true,touchable:true,grayed:false,text:'',icon:'',
-   bold:false,italic:false,underline:false,stroke:false,strokeSize:1,strokeColor:new Color(0,0,0,1),shadow:false,shadowX:0,shadowY:0,shadowColor:new Color(0,0,0,1),
+   bold:false,italic:false,underline:false,singleLine:false,stroke:false,strokeSize:1,strokeColor:new Color(0,0,0,1),shadow:false,shadowX:0,shadowY:0,shadowColor:new Color(0,0,0,1),
    docElement:null,_created:true,GetProperty(p){return this[p];},SetProperty(p,v){this[p]=v;}};
    attachLayoutMembers(o);created.push(o);return o;},
   AddChild(o){objects.push(o);return o;},
@@ -658,6 +662,8 @@ function hexToColor(hex){
 // which is exactly what the reload stage is supposed to detect.
 function reloadFromDisk(){
  const parsed=parseXML(files['fixture.xml']);
+ rootMaskId=parsed.attrs&&parsed.attrs.mask?String(parsed.attrs.mask):'';
+ rootReversedMask=Boolean(rootMaskId&&parsed.attrs&&parsed.attrs.reversedMask==='true');
  controllers.length=0;
  for(const n of parsed.children.filter(c=>c.name==='controller')){
   const c=makeController(n.attrs.name,(n.attrs.pages||'').split(',').filter((s,i)=>i%2===1));
@@ -675,7 +681,7 @@ function reloadFromDisk(){
   if(n.name==='loader'){Object.assign(o,{objectType:'loader',url:a.url||'',fill:a.fill||'none',autoSize:a.autoSize==='true',shrinkOnly:a.shrinkOnly==='true',align:a.align||'left',verticalAlign:a.vAlign||'top'});}
   if(n.name==='text'){const off=(a.shadowOffset||'0,0').split(',').map(Number);
    Object.assign(o,{objectType:'text',font:a.font||'',fontSize:Number(a.fontSize||0),color:hexToColor(a.color),align:a.align||'left',verticalAlign:a.vAlign||'top',leading:Number(a.leading||0),letterSpacing:Number(a.letterSpacing||0),autoSize:a.autoSize||'none',
-    bold:a.bold==='true',italic:a.italic==='true',underline:a.underline==='true',
+    bold:a.bold==='true',italic:a.italic==='true',underline:a.underline==='true',singleLine:a.singleLine==='true',
     stroke:a.strokeSize!==undefined&&Number(a.strokeSize)>0,strokeSize:a.strokeSize!==undefined?Number(a.strokeSize):1,strokeColor:hexToColor(a.strokeColor||'#000000'),
     shadow:!!a.shadowOffset&&a.shadowOffset!=='0,0',shadowX:off[0]||0,shadowY:off[1]||0,shadowColor:hexToColor(a.shadowColor||'#000000')});}
   if(n.name==='list'){Object.assign(o,{objectType:'list',layout:a.layout||'column',selectionMode:a.selectionMode||'single',lineGap:Number(a.lineGap||0),columnGap:Number(a.colGap||0),defaultItem:a.defaultItem||'',autoResizeItem:a.autoItemSize===undefined?['column','row'].includes(a.layout||'column'):a.autoItemSize==='true',align:a.align||'none',verticalAlign:a.vAlign||'none',selectionController:a.selectionController||'',foldInvisibleItems:a.foldInvisibleItems==='true',clearOnPublish:a.autoClearItems==='true',scrollItemToViewOnClick:a.scrollItemToViewOnClick==='true',overflow:a.overflow||'visible',marginStr:a.margin||'0,0,0,0',numChildren:0,GetChildAt:()=>null});attachCreationList(o,n.children.filter(c=>c.name==='item').map(c=>({...c.attrs})));}
@@ -743,7 +749,9 @@ function attachInstanceExtension(o,node){
 function serialize() {
  const esc=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
  const ctrlXml=controllers.map(c=>`<controller name="${esc(c.name)}" pages="${c._pages.map(p=>`${p.id},${p.name}`).join(',')}" selected="${c._selectedIndex}"/>`).join('');
- return '<component size="400,300">'+ctrlXml+'<displayList>'+objects.map(o=>{
+ const maskId=doc&&doc.content&&doc.content.mask&&doc.content.mask.id?String(doc.content.mask.id):'';
+ const maskAttrs=(maskId?` mask="${esc(maskId)}"`:'')+(maskId&&doc&&doc.content&&doc.content.reversedMask?' reversedMask="true"':'');
+ return `<component size="400,300"${maskAttrs}>`+ctrlXml+'<displayList>'+objects.map(o=>{
  const a={id:o.id,name:o.name,xy:`${o.x},${o.y}`,size:`${o.width},${o.height}`};
  if(o.groupId)a.group=o.groupId;
  if(o.scaleX!==1||o.scaleY!==1)a.scale=`${o.scaleX},${o.scaleY}`;
@@ -765,6 +773,7 @@ function serialize() {
   if(o.bold)a.bold='true';
   if(o.italic)a.italic='true';
   if(o.underline)a.underline='true';
+  if(o.singleLine)a.singleLine='true';
   if(o.stroke&&o.strokeSize!==undefined){a.strokeSize=String(o.strokeSize);if(o.strokeColor)a.strokeColor=ctx.colorHex(o.strokeColor);}
   if(o.shadow&&(Number(o.shadowX)||Number(o.shadowY))){a.shadowOffset=`${Number(o.shadowX)||0},${Number(o.shadowY)||0}`;if(o.shadowColor)a.shadowColor=ctx.colorHex(o.shadowColor);}
  }
@@ -2845,6 +2854,105 @@ test('List replacement refuses unsupported existing custom item data',()=>{
  const original=doc.Serialize;doc.Serialize=function(){return new XML(serialize().replace('<item ','<item custom="preserve" '));};
  assert.equal(listRead(id).unsupportedItemData.length,1);
  rejects(()=>listWrite(id,{items:[]}),'unsupported_property','input');doc.Serialize=original;
+});
+
+// ---- 0.8.28：Issue #5 修复（singleLine、组件 mask/reversedMask、expectedType 提示、墙钟轮询保底） ----
+test('singleLine persists on set_text_style and insert_text and drops when false',()=>{
+ const r=ctx.setTextStyle({target:{id:'text1'},style:{singleLine:true},save:true,externalReload:true});
+ assert.equal(r.persisted,true);
+ assert.equal(r.strength,'reload');
+ assert.equal(r.verification.xml.singleLine,true);
+ assert.equal(r.verification.reload.values.singleLine,true);
+ assert.match(files['fixture.xml'],/singleLine="true"/);
+ assert.equal(ctx.getTextStyle({target:{id:'text1'}}).style.singleLine,true);
+ const cleared=ctx.setTextStyle({target:{id:'text1'},style:{singleLine:false},save:true,externalReload:true});
+ assert.equal(cleared.verification.xml.singleLine,false);
+ assert.equal(cleared.verification.reload.values.singleLine,false);
+ assert.doesNotMatch(files['fixture.xml'],/singleLine="true"/);
+ rejects(()=>ctx.setTextStyle({target:{id:'text1'},style:{singleLine:'true'},save:true}),'invalid_argument','input');
+ const ins=ctx.insertText({text:'Btn',x:10,y:20,style:{singleLine:true,autoSize:'shrink',fontSize:24},save:true,externalReload:true});
+ assert.equal(ins.persisted,true);
+ assert.equal(ins.strength,'reload');
+ assert.equal(ins.verification.xml.singleLine,true);
+ assert.equal(ins.verification.reload.values.singleLine,true);
+});
+
+test('component mask and reversedMask persist through reload, clear cleanly, and support undo/redo',()=>{
+ const setMask=ctx.handleCommand({action:'set_property',params:{target:{path:'root'},property:'mask',value:'image1',save:true,externalReload:true}});
+ assert.equal(setMask.persisted,true);
+ assert.equal(setMask.strength,'reload');
+ assert.equal(setMask.verification.xml.mask,'image1');
+ assert.equal(setMask.verification.reload.values.mask,'image1');
+ assert.match(files['fixture.xml'],/<component size="400,300" mask="image1">/);
+
+ const setRev=ctx.handleCommand({action:'set_property',params:{target:{path:'root'},property:'reversedMask',value:true,save:true,externalReload:true}});
+ assert.equal(setRev.persisted,true);
+ assert.equal(setRev.strength,'reload');
+ assert.equal(setRev.verification.xml.reversedMask,true);
+ assert.equal(setRev.verification.reload.values.reversedMask,true);
+ assert.match(files['fixture.xml'],/mask="image1" reversedMask="true"/);
+
+ const tree=ctx.realDescribeObject(doc.content,0,1);
+ assert.equal(tree.mask,'image1');
+ assert.equal(tree.reversedMask,true);
+
+ const cleared=ctx.handleCommand({action:'set_property',params:{target:{path:'root'},property:'mask',value:'',save:true,externalReload:true}});
+ assert.equal(cleared.persisted,true);
+ assert.equal(cleared.verification.xml.mask,'');
+ assert.equal(cleared.verification.xml.reversedMask,false);
+ assert.equal(doc.content.mask,null);
+ assert.equal(doc.content.reversedMask,false);
+
+ const undone=ctx.handleCommand({action:'undo',params:{}});
+ assert.equal(undone.property,'mask');
+ assert.equal(undone.after,'image1');
+ assert.equal(doc.content.mask.id,'image1');
+});
+
+test('mask and reversedMask enforce root-only, valid non-group child, and mask-before-reversedMask guards',()=>{
+ rejects(()=>ctx.handleCommand({action:'set_property',params:{target:{id:'image1'},property:'mask',value:'text1'}}),'invalid_argument','input');
+ rejects(()=>ctx.handleCommand({action:'set_property',params:{target:{id:'image1'},property:'reversedMask',value:true}}),'invalid_argument','input');
+ rejects(()=>ctx.handleCommand({action:'set_property',params:{target:{path:'root'},property:'mask',value:'missing_id'}}),'target_not_found','input');
+ rejects(()=>ctx.handleCommand({action:'set_property',params:{target:{path:'root'},property:'mask',value:123}}),'invalid_argument','input');
+ rejects(()=>ctx.handleCommand({action:'set_property',params:{target:{path:'root'},property:'reversedMask',value:true}}),'invalid_argument','input');
+ objects.push({id:'group1',name:'g',objectType:'group',groupId:'',x:0,y:0,width:10,height:10,scaleX:1,scaleY:1,rotation:0,alpha:1,visible:true,touchable:true,grayed:false,text:'',icon:'',GetProperty(p){return this[p];},SetProperty(p,v){this[p]=v;}});
+ rejects(()=>ctx.handleCommand({action:'set_property',params:{target:{path:'root'},property:'mask',value:'group1'}}),'invalid_argument','input');
+});
+
+test('replaceObjectResource explains expectedType is target package resource type, not host type',()=>{
+ assert.throws(
+  ()=>ctx.replaceObjectResource({target:{id:'loader1'},resourceURL:'ui://fixture0blue',expectedType:'loader'}),
+  e=>e.code==='invalid_argument'&&e.details.stage==='input'&&e.details.receivedExpectedType==='loader'&&e.details.targetObjectType==='loader'&&/目标包资源类型/.test(e.message)
+ );
+});
+
+test('onUpdate polls requests on wall-clock interval even when frame count has not hit modulo',()=>{
+ let polled=0;
+ const origPoll=ctx.pollRequests;
+ const origWrite=ctx.writeStatus;
+ const vmDate=vm.runInContext('Date',ctx);
+ const origNow=vmDate.now;
+ let fakeNow=10000;
+ vmDate.now=()=>fakeNow;
+ ctx.pollRequests=()=>{polled++;};
+ ctx.writeStatus=()=>{};
+ vm.runInContext('initialized=true;frameCount=0;lastPollMs=10000;lastStatusWrittenMs=10000;',ctx);
+ try{
+  // Frame 1 at +50ms: neither modulo 6 nor >=250ms -> no poll
+  fakeNow=10050;ctx.onUpdate();assert.equal(polled,0);
+  // Frame 2 at +300ms: frameCount=2 (not % 6) but >=250ms wall clock -> polls
+  fakeNow=10300;ctx.onUpdate();assert.equal(polled,1);
+  // Frame 3 at +400ms: +100ms since last poll and frameCount=3 -> no poll
+  fakeNow=10400;ctx.onUpdate();assert.equal(polled,1);
+  // Frame 6 at +450ms: frameCount=6 (% 6 === 0) -> polls
+  fakeNow=10410;ctx.onUpdate();
+  fakeNow=10420;ctx.onUpdate();
+  fakeNow=10450;ctx.onUpdate();assert.equal(polled,2);
+ }finally{
+  ctx.pollRequests=origPoll;
+  ctx.writeStatus=origWrite;
+  vmDate.now=origNow;
+ }
 });
 
 // verification *logic* against a mocked host, never Editor acceptance.

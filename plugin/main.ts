@@ -11,9 +11,10 @@ const App = FairyEditor.App;
 const previousRunInBackground = UnityEngine.Application.runInBackground;
 UnityEngine.Application.runInBackground = true;
 
-const BRIDGE_VERSION = "0.8.27";
+const BRIDGE_VERSION = "0.8.28";
 const PROTOCOL_VERSION = "1.0";
 const POLL_INTERVAL_FRAMES = 6;
+const POLL_MAX_INTERVAL_MS = 250;
 const STATUS_MIN_INTERVAL_MS = 1000;
 const MAX_COMMANDS_PER_POLL = 4;
 // 超过该时长仍未被认领的请求视为残留（客户端可能已中断），拒绝执行。
@@ -74,6 +75,7 @@ const agentUndoStack: Array<AgentPropertyHistoryEntry | AgentAnimationHistoryEnt
 const agentRedoStack: Array<AgentPropertyHistoryEntry | AgentAnimationHistoryEntry | AgentMovieClipHistoryEntry | AgentInstanceOverrideHistoryEntry> = [];
 
 let frameCount = 0;
+let lastPollMs = 0;
 let lastStatusWrittenMs = 0;
 let queueRoot = "";
 let requestFolder = "";
@@ -128,6 +130,7 @@ function initializeBridge(): boolean {
     sweepStaleQueueFiles();
 
     initialized = true;
+    lastPollMs = 0;
     appendLog(`bridge initialized: ${App.project.basePath}`);
     writeStatus();
     App.consoleView.Log(`[FGUI Agent Bridge] 已启动，队列目录：${queueRoot}`);
@@ -406,8 +409,11 @@ function describeObject(obj: FairyEditor.FObject, depth: number, maxDepth: numbe
     }
 
     const component = obj as FairyEditor.FComponent;
-    if (typeof component.numChildren === "number")
+    if (typeof component.numChildren === "number") {
         result.opaque = component.opaque;
+        result.mask = component.mask && component.mask.id ? String(component.mask.id) : null;
+        result.reversedMask = Boolean(component.reversedMask);
+    }
 
     if (depth < maxDepth && typeof component.numChildren === "number") {
         const children: any[] = [];
@@ -1664,14 +1670,14 @@ function targetSummary(obj: any, target: any): any {
 const TEXT_MEMBER_ALIASES: { [key: string]: string } = { vAlign: "verticalAlign", lineGap: "leading" };
 const VERIFIED_TEXT_KEYS = ["font", "fontSize", "color", "align", "vAlign", "autoSize", "lineGap", "letterSpacing",
     "width", "height", "x", "y",
-    "bold", "italic", "underline",
+    "bold", "italic", "underline", "singleLine",
     "strokeSize", "strokeColor",
     "shadowX", "shadowY", "shadowColor",
     // shadow 是内存里的启用开关，不直接落盘：XML 侧由 shadowOffset 是否非零派生。
     "shadow"];
 // Whitelist properties whose serialized attribute and default are pinned, so
 // set_property can be covered by the same write verification semantics.
-const VERIFIED_GENERIC_KEYS = ["scaleX", "scaleY", "rotation", "alpha", "visible", "touchable", "grayed", "text", "icon"];
+const VERIFIED_GENERIC_KEYS = ["scaleX", "scaleY", "rotation", "alpha", "visible", "touchable", "grayed", "text", "icon", "mask", "reversedMask"];
 const VERIFIED_KEYS = ["id", "name", "type", "resourceURL"].concat(VERIFIED_TEXT_KEYS, VERIFIED_GENERIC_KEYS);
 
 function verificationError(code: string, message: string, details: any): never {
@@ -1718,15 +1724,21 @@ function verifiedObjectValues(obj: any): any {
         const property = TEXT_MEMBER_ALIASES[key] || key;
         if (key === "color" || key === "strokeColor" || key === "shadowColor")
             value[key] = colorHex(obj[property]);
-        else if (key === "bold" || key === "italic" || key === "underline")
+        else if (key === "bold" || key === "italic" || key === "underline" || key === "singleLine")
             value[key] = obj[property] === undefined ? null : Boolean(obj[property]);
         else
             value[key] = obj[property] === undefined ? null : safeValue(obj[property]);
     }
     // An unspecified/default font is represented by the empty string in XML.
     if (value.font === null) value.font = "";
-    for (const key of VERIFIED_GENERIC_KEYS)
-        value[key] = genericObjectValue(obj, key);
+    for (const key of VERIFIED_GENERIC_KEYS) {
+        if (key === "mask")
+            value[key] = obj.mask && obj.mask.id ? String(obj.mask.id) : "";
+        else if (key === "reversedMask")
+            value[key] = Boolean(obj.reversedMask);
+        else
+            value[key] = genericObjectValue(obj, key);
+    }
     return value;
 }
 
@@ -1851,7 +1863,7 @@ function xmlNodeValues(item: any, node: any): any {
     // （tests/reports/p9-0-p9-1-probe-live.json A2/A3/A5/A8）：
     //   描边宽度是 strokeSize（不是 stroke）；投影偏移是 shadowOffset="x,y"；
     //   布尔字重为 false 时属性整个不存在；描边宽度的缺省是 1（不是 0）。
-    for (const key of ["bold", "italic", "underline"]) {
+    for (const key of ["bold", "italic", "underline", "singleLine"]) {
         const raw = attr(key);
         value[key] = raw === null ? false : raw === "true";
     }
@@ -1876,6 +1888,8 @@ function xmlNodeValues(item: any, node: any): any {
     value.visible = attr("visible") !== "false";
     value.touchable = attr("touchable") !== "false";
     value.grayed = attr("grayed") === "true";
+    value.mask = attr("mask") || "";
+    value.reversedMask = attr("reversedMask") === "true";
     value.text = attr("text") !== null ? attr("text") : (attr("title") !== null ? attr("title") : "");
     value.icon = attr("icon") || "";
     const xy = (attr("xy") || "0,0").split(",").map(Number);
@@ -2054,8 +2068,8 @@ function verifyObject(doc: any, obj: any, expected: any, readXml: boolean, reloa
             const xmlExpected: any = {};
             for (const k of Object.keys(expected)) {
                 if (skipped[k]) continue;
-                // 组件根节点不序列化 name（文件名即组件名），拿它做 XML 断言会让每次根对象写入都误报。
-                if (obj === doc.content && k === "name") continue;
+                // 组件根节点不序列化 id/name（身份由 package.xml 与文件名决定），拿它们做 XML 断言会让根对象写入误报。
+                if (obj === doc.content && (k === "id" || k === "name")) continue;
                 xmlExpected[k] = expected[k];
             }
             compareVerification(xmlExpected, disk.values, "xml", obj);
@@ -3457,8 +3471,18 @@ function replaceObjectResource(params: any): any {
     // 组件实例换组件；Image/Loader 换 image（Loader 的槽位是 url，指向的仍是图片资源）。
     const wantItemType = isComponentInstance ? FairyEditor.FPackageItemType.COMPONENT : FairyEditor.FPackageItemType.IMAGE;
     const wantTypeName = isComponentInstance ? "component" : "image";
-    if (resource.type !== wantItemType || (params.expectedType && String(params.expectedType).toLowerCase() !== wantTypeName))
-        verificationError("invalid_argument", `本次替换的资源类型必须是 ${wantTypeName}`, { stage: "input", resourceURL: url, expectedType: wantTypeName });
+    if (params.expectedType && String(params.expectedType).toLowerCase() !== wantTypeName)
+        verificationError(
+            "invalid_argument",
+            `expectedType 校验的是目标包资源类型（当前宿主对象 ${type} 仅接受 ${wantTypeName}，收到 ${params.expectedType}），而非宿主对象类型`,
+            { stage: "input", resourceURL: url, expectedType: wantTypeName, receivedExpectedType: String(params.expectedType), targetObjectType: type }
+        );
+    if (resource.type !== wantItemType)
+        verificationError(
+            "invalid_argument",
+            `本次替换的目标包资源类型必须是 ${wantTypeName}（当前资源为 ${resource.type}）`,
+            { stage: "input", resourceURL: url, expectedType: wantTypeName, actualResourceType: String(resource.type) }
+        );
     const canonicalUrl = String(resource.GetURL());
     const before = verifiedObjectValues(obj);
     const layoutBefore = instanceLayoutFacts(obj);
@@ -3983,6 +4007,7 @@ function textStyle(obj: any): any {
     if (obj.bold !== undefined) value.bold = Boolean(obj.bold);
     if (obj.italic !== undefined) value.italic = Boolean(obj.italic);
     if (obj.underline !== undefined) value.underline = Boolean(obj.underline);
+    if (obj.singleLine !== undefined) value.singleLine = Boolean(obj.singleLine);
     if (obj.strokeSize !== undefined) value.strokeSize = Number(obj.strokeSize);
     if (obj.shadowX !== undefined) value.shadowX = Number(obj.shadowX);
     if (obj.shadowY !== undefined) value.shadowY = Number(obj.shadowY);
@@ -4005,7 +4030,7 @@ function validatedTextStyle(input: any): any {
         if (["fontSize", "lineGap", "letterSpacing", "width", "height", "x", "y", "strokeSize", "shadowX", "shadowY"].indexOf(key) >= 0) {
             if (typeof style[key] !== "number") verificationError("invalid_argument", `${key} 必须是数字`, { stage: "input" });
             numberValue(style[key], key, ["fontSize", "width", "height", "strokeSize"].indexOf(key) >= 0 ? 0 : -10000, 10000);
-        } else if (["bold", "italic", "underline", "shadow"].indexOf(key) >= 0) {
+        } else if (["bold", "italic", "underline", "singleLine", "shadow"].indexOf(key) >= 0) {
             if (typeof style[key] !== "boolean") verificationError("invalid_argument", `${key} 必须是布尔值`, { stage: "input" });
         } else if (typeof style[key] !== "string") verificationError("invalid_argument", `${key} 必须是字符串`, { stage: "input" });
     }
@@ -4077,7 +4102,7 @@ function insertText(params: any): any {
         }
         if (style.fontSize !== undefined) setMember("fontSize", style.fontSize);
         if (style.autoSize !== undefined) setMember("autoSize", style.autoSize);
-        for (const key of ["width", "height", "align", "vAlign", "letterSpacing", "lineGap", "bold", "italic", "underline"])
+        for (const key of ["width", "height", "align", "vAlign", "letterSpacing", "lineGap", "bold", "italic", "underline", "singleLine"])
             if (style[key] !== undefined) setMember(key, style[key]);
         if (style.strokeSize !== undefined || style.strokeColor !== undefined) setMember("stroke", true);
         for (const key of ["strokeSize", "strokeColor"])
@@ -4539,7 +4564,7 @@ function setTextStyle(params: any): any {
         if (key === "shadow") continue;
         const value = style[key];
         if (key === "shadowX" || key === "shadowY") (obj as any)[key] = Number(value);
-        else if (key === "bold" || key === "italic" || key === "underline") (obj as any)[key] = Boolean(value);
+        else if (key === "bold" || key === "italic" || key === "underline" || key === "singleLine") (obj as any)[key] = Boolean(value);
         else (obj as any)[TEXT_MEMBER_ALIASES[key] || key] = (key === "color" || key === "strokeColor" || key === "shadowColor")
             ? unityColor(value, key)
             : value;
@@ -6942,6 +6967,8 @@ const writableProperties: { [key: string]: boolean } = {
     visible: true,
     touchable: true,
     opaque: true,
+    mask: true,
+    reversedMask: true,
     grayed: true,
     enabled: true,
     locked: true,
@@ -6962,7 +6989,7 @@ const numericWritableProperties: { [key: string]: boolean } = {
     pivotX: true, pivotY: true, rotation: true, alpha: true
 };
 const booleanWritableProperties: { [key: string]: boolean } = {
-    anchor: true, visible: true, touchable: true, opaque: true, grayed: true,
+    anchor: true, visible: true, touchable: true, opaque: true, reversedMask: true, grayed: true,
     enabled: true, locked: true, hideByEditor: true, useSourceSize: true
 };
 const stringWritableProperties: { [key: string]: boolean } = {
@@ -6973,6 +7000,13 @@ const stringWritableProperties: { [key: string]: boolean } = {
 // Normalizes once, before the mutation, so the value sent to the Editor and the
 // value used as the verification expectation can never diverge.
 function normalizeWritableValue(property: string, value: any): any {
+    if (property === "mask") {
+        if (value === null || value === undefined || value === "")
+            return "";
+        if (typeof value !== "string")
+            verificationError("invalid_argument", "mask 只接受子对象 ID 字符串、空字符串或 null", { stage: "input", property, value });
+        return value.trim();
+    }
     if (numericWritableProperties[property]) {
         const number = Number(value);
         if (!Number.isFinite(number))
@@ -7054,8 +7088,8 @@ function validatePropertyTarget(doc: FairyEditor.View.Document, obj: FairyEditor
         );
     }
 
-    if (property === "opaque" && !isRoot)
-        throw new Error("opaque 是组件定义属性，只能对当前文档根组件设置");
+    if ((property === "opaque" || property === "mask" || property === "reversedMask") && !isRoot)
+        verificationError("invalid_argument", `${property} 是组件定义属性，只能对当前文档根组件设置`, { stage: "input", property });
 }
 
 // ---------- P8-0: 写入路径归位到编辑器文档模型层 ----------
@@ -7119,6 +7153,12 @@ function writeObjectProperty(obj: FairyEditor.FObject, property: string, value: 
 function getWritableProperty(obj: FairyEditor.FObject, property: string): any {
     if (property === "opaque")
         return (obj as FairyEditor.FComponent).opaque;
+    if (property === "mask") {
+        const m = (obj as FairyEditor.FComponent).mask;
+        return m && m.id ? String(m.id) : "";
+    }
+    if (property === "reversedMask")
+        return Boolean((obj as FairyEditor.FComponent).reversedMask);
     return obj.GetProperty(property);
 }
 
@@ -7129,6 +7169,49 @@ function setWritableProperty(obj: FairyEditor.FObject, property: string, value: 
         if (typeof value !== "boolean")
             throw new Error("opaque 只接受布尔值");
         (obj as FairyEditor.FComponent).opaque = value;
+        lastWritePath = WRITE_PATH_MODEL;
+        return WRITE_PATH_MODEL;
+    }
+    if (property === "mask") {
+        const component = obj as FairyEditor.FComponent;
+        if (!value) {
+            component.mask = null;
+            // 无 mask 时 FairyGUI 编辑器不序列化 reversedMask，同步清零避免内存与磁盘分裂。
+            component.reversedMask = false;
+            lastWritePath = WRITE_PATH_MODEL;
+            return WRITE_PATH_MODEL;
+        }
+        const maskId = String(value);
+        let targetChild: any = null;
+        if (typeof component.GetChildById === "function")
+            targetChild = component.GetChildById(maskId);
+        if (!targetChild) {
+            for (const child of objectChildren(component)) {
+                if (String(child.id) === maskId) {
+                    targetChild = child;
+                    break;
+                }
+            }
+        }
+        if (!targetChild)
+            verificationError("target_not_found", `未在当前根组件直接子对象中找到遮罩对象：${maskId}`, { stage: "input", property, value: maskId });
+        if (String(targetChild.objectType || "").toLowerCase() === "group")
+            verificationError("invalid_argument", `group 不是可视化显示对象，不能作为组件 mask：${maskId}`, { stage: "input", property, value: maskId, targetObjectType: "group" });
+        component.mask = targetChild;
+        lastWritePath = WRITE_PATH_MODEL;
+        return WRITE_PATH_MODEL;
+    }
+    if (property === "reversedMask") {
+        if (typeof value !== "boolean")
+            verificationError("invalid_argument", "reversedMask 只接受布尔值", { stage: "input", property, value });
+        const component = obj as FairyEditor.FComponent;
+        if (value && !component.mask)
+            verificationError(
+                "invalid_argument",
+                "未设置组件 mask 时不能启用 reversedMask（FairyGUI 编辑器在无 mask 时不序列化 reversedMask）；请先设置根组件 mask",
+                { stage: "input", property, value }
+            );
+        component.reversedMask = value;
         lastWritePath = WRITE_PATH_MODEL;
         return WRITE_PATH_MODEL;
     }
@@ -10434,10 +10517,14 @@ function onUpdate(): void {
         return;
     }
 
-    if (frameCount % POLL_INTERVAL_FRAMES === 0)
+    const now = Date.now();
+    // 同时按帧计数与墙钟时间触发轮询，避免 macOS 后台低帧率时请求排队超时。
+    if (frameCount % POLL_INTERVAL_FRAMES === 0 || now - lastPollMs >= POLL_MAX_INTERVAL_MS) {
         pollRequests();
+        lastPollMs = Date.now();
+    }
     // 心跳按真实时间写入，编辑器帧率下降时不再被客户端误判为离线。
-    if (Date.now() - lastStatusWrittenMs >= STATUS_MIN_INTERVAL_MS)
+    if (now - lastStatusWrittenMs >= STATUS_MIN_INTERVAL_MS)
         writeStatus();
 }
 
@@ -10449,6 +10536,7 @@ function onProjectClosed(): void {
     if (initialized)
         appendLog("project closed");
     initialized = false;
+    lastPollMs = 0;
 }
 
 App.add_onUpdate(onUpdate);

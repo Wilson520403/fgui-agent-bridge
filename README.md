@@ -9,9 +9,18 @@ Enable AI coding assistants to inspect and edit running FairyGUI Editor projects
 
 FairyGUI Agent Bridge provides tools for component creation, UI layout, asset management, animations, and publishing. Any MCP stdio client can invoke these tools directly, or you can run the CLI standalone without an AI client.
 
-**Current Version: 0.8.27** · **76 MCP Tools** · **Primary Verified Environment: FairyGUI Editor 6.1.4 / macOS**
+**Current Version: 0.8.28** · **76 MCP Tools** · **Primary Verified Environment: FairyGUI Editor 6.1.4 / macOS**
 
 [Quick Start](#quick-start) · [Usage Examples](#usage-examples) · [Tool & Behavior Reference (zh-CN)](docs/usage.md) · [Compatibility](#compatibility-and-scope) · [Contributing](#contributing)
+
+## What's New in 0.8.28
+
+- **Client-side safety gate for legacy `insert_text`**: `BridgeClient` now blocks `insert_text` before writing any request when the target project's plugin is older than `0.8.27` (or missing the capability), preventing the `0.8.20`–`0.8.26` `CreateChild + AddChild` bug from stalling FairyGUI Editor's main loop, and prompts running `fgui-agent update --apply`. Also registers `PACKAGE_ITEM_CAPABILITIES` (`>= 0.8.22`) in the optional capability guard.
+- **Wall-clock request polling fallback**: `onUpdate()` now polls the request queue whenever either `POLL_INTERVAL_FRAMES` (6 frames) or `POLL_MAX_INTERVAL_MS` (`250ms` wall clock) elapses, preventing command timeouts when macOS throttles Editor frame rate in the background.
+- **Component `mask` / `reversedMask` and text `singleLine`**:
+  - `set_property` now supports root-component `mask` (direct non-group child object ID, or `""` / `null` to clear) and `reversedMask` (requires an active `mask`, since FairyGUI does not serialize `reversedMask` without a `mask`), with full XML & `external_reload` verification and `get_tree` readout.
+  - `get_text_style`, `set_text_style`, and `insert_text` now support `singleLine` (boolean) with full XML & `external_reload` verification.
+- **Clearer `replace_object_resource` `expected_type` guidance**: CLI `--help`, MCP docs, and plugin error messages now explicitly distinguish the **target package resource type** (`image` / `component`) from the host object type (such as `loader`).
 
 ## What's Fixed in 0.8.27
 

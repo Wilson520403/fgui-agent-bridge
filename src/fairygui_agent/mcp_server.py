@@ -924,7 +924,7 @@ def fgui_replace_object_resource(resource_url: str, object_id: str | None = None
 
     组件实例换源组件走编辑器原生命令 Document.ReplaceSelection：id/name/xy/relation/显式 size 全部保留，
     没有显式 size 时尺寸跟随新源组件（FGUI 语义，preserve_size 对组件实例不适用）。
-    expected_type 省略时按目标对象推导（image/loader→image，组件实例→component），显式传入则作为断言。
+    expected_type 校验的是**目标包资源类型**（如 image / component），不是宿主对象类型（如 loader）；省略时按宿主对象自动推导（image/loader→image，组件实例→component），显式传入则作为断言。
 
     external_reload=True 会在保存后关闭并重新打开文档再比对，是唯一能证明「重新载入时值不丢」的验证；需要 save=True。响应中的 strength 字段标明验证强度：reload / disk / none。
     """
@@ -1348,7 +1348,7 @@ def fgui_insert_text(
 
     文本是 FGUI 的裸节点、不是包资源，所以只能用 insert_text 造，不能用 insert_object。
     style 支持：font / fontSize / color / align / vAlign / autoSize / letterSpacing / lineGap /
-    width / height / bold / italic / underline / strokeSize / strokeColor / shadowX / shadowY / shadowColor。
+    width / height / bold / italic / underline / singleLine / strokeSize / strokeColor / shadowX / shadowY / shadowColor。
     其中 width/height 会自动把 autoSize 切成 none（否则编辑器在保存时按文字自然尺寸重算，写进去的尺寸会被改写）。
     投影偏移（shadowX/shadowY）会自动打开投影开关：偏移不伴随开关时编辑器不会落盘。
 

@@ -4,7 +4,7 @@
 
 ## 版本与通道
 
-- Bridge 版本：`0.8.27`
+- Bridge 版本：`0.8.28`
 - FairyGUI 插件 ID：`com.fgui.agent-bridge`
 - 代码真源：独立公开仓库；业务工程只安装插件与 Skill 快照
 - 队列协议：`1.0`
@@ -37,11 +37,11 @@
 | `fgui_duplicate_package_item` | 资源定位、`new_name?`、`conflict_policy?`（error/auto_rename）、`save?`、`verify?` | 0.8.22 新增：复制包内资源，副本是新 id 的新资源、磁盘文件一并复制，原资源不受影响 |
 | `fgui_get_active_document` / `fgui_get_tree` | 无 / `max_depth`、`branch?` | 读取活动文档或对象树 |
 | `fgui_select_object` / `fgui_set_property` | ID、路径或唯一名称；后者加 `property`、`value`、`save?`、`verify?`、`external_reload?` | 选择对象或修改白名单属性 |
-| `fgui_replace_object_resource` | target、resource_url、expected_type?、save?、external_reload? | 通过 Editor API 替换 Image/Loader 资源引用，0.8.21 起也支持**组件实例换源组件**（Button 状态显式拒绝）；expected_type 省略则按目标推导、传入则作断言 |
+| `fgui_replace_object_resource` | target、resource_url、expected_type?、save?、external_reload? | 通过 Editor API 替换 Image/Loader 资源引用，0.8.21 起也支持**组件实例换源组件**（Button 状态显式拒绝）；expected_type 校验的是目标包资源类型（image/component，非宿主类型），省略则按目标推导 |
 | `fgui_query_references` / `fgui_query_dependencies` | `resource_url`、`max_items?`、`skip_package_open?` / 另加 `seek_level?` | 只读引用图：谁引用了这个资源 / 这个资源依赖了谁，精确到 packageId/itemId/propKey/arrayIndex/valueType；`seek_level` 取 `selection`/`samePackageButNotExported`/`samePackage`（默认）/`all`，`max_items` 默认 200、上限 2000 |
 | `fgui_find_unused` | `packages?`、`types?`、`include_branches?`、`skip_exported?`、`max_items?` | 只读资源审计：按引用图找出零引用资源，返回包、路径、文件大小与图片尺寸；导出资源默认列出并标记 `exported`，`skip_exported=true` 可排除；`max_items` 默认 500、上限 5000 |
 | `fgui_find_duplicate` | `packages?`、`types?`、`include_branches?`、`max_groups?`、`max_items_per_group?` | 只读资源审计：按文件内容 MD5 + 字节数分组，返回每组条目、浪费字节数；`max_groups` 默认 100、上限 1000，`max_items_per_group` 默认 50、上限 500 |
-| `fgui_get_text_style` / `fgui_set_text_style` | target、style、save?、external_reload? | 读取或设置文本对象样式并回读；0.8.20 起 style 支持 `bold`/`italic`/`underline`（布尔）、`strokeSize`（数值）、`strokeColor`、`shadowX`/`shadowY`（投影偏移）、`shadowColor` |
+| `fgui_get_text_style` / `fgui_set_text_style` | target、style、save?、external_reload? | 读取或设置文本对象样式并回读；style 支持 `bold`/`italic`/`underline`/`singleLine`（布尔）、`strokeSize`（数值）、`strokeColor`、`shadowX`/`shadowY`（投影偏移）、`shadowColor` |
 | `fgui_verify_document` | max_depth、target?、expected?、external_reload? | 重新读取活动文档对象树和 Editor 状态；expected 含 children 时执行递归对象树比对 |
 | `fgui_insert_loader` | `url?`、`x/y/width/height?`、`name?`、`fill/align/v_align/shrink_only?`、`save/verify/external_reload?` | 0.8.25：创建根组件下的 Loader，空 URL 或工程内图片/MovieClip；固定 autoSize=false |
 | `fgui_insert_list` | `x/y/width/height?`、`name?`、`default_item?`、`items?`、`layout/line_gap/column_gap/selection_mode/auto_item_size/align/v_align/overflow?`、`save/verify/external_reload?` | 0.8.25：创建 List，默认条目和条目 URL 引用组件；含初始条目持久化校验 |
@@ -1238,3 +1238,12 @@ Windows、Unity 运行时与发布产物未验证。
 - MCP 保留编辑器 `BridgeCommandError` 的 `action/code/message/details`，仍以 `isError=true` 返回；成功结果和普通输入错误保持原 SDK 行为。
 - `describeObject`（含 MovieClip 帧数回退路径）、`findObjectsByResourceUrl` 和 `verifiedObjectValues` 统一通过 `safeResourceURL` 读取 `resourceURL`，避免单个悬空资源引用让整棵对象树读取或校验异常中断。
 - 回归包括实际编译插件的模拟宿主，以及真实 MCP SDK 内存传输。Windows 6.0.4、6.1.4 各通过 9 次文字创建、保存及同进程文档重开，非法输入前后树一致；原生用例、运行版本和未覆盖项见 `tests/reports/text-creation-windows.json`；模拟回滚不等于已注入原生失败，短时前台验证不等于长期后台稳定性。
+
+## 0.8.28：旧插件 `insert_text` 门控、低帧率轮询与 `mask`/`singleLine`
+
+- `BridgeClient.call_raw` 新增动作级最低版本门控（`ACTION_MIN_VERSIONS`）：向低于 `0.8.27`（或未声明能力）的编辑器插件调用 `insert_text` 时，在写入队列文件前直接拒绝并提示运行 `fgui-agent update --apply` 后重开工程；同时补齐 `PACKAGE_ITEM_CAPABILITIES`（`0.8.22+`）的能力检查。
+- `plugin/main.ts` 的 `onUpdate()` 轮询条件改为 `frameCount % 6 === 0 || now - lastPollMs >= 250`，在 macOS 后台低帧率时保持及时响应。
+- `set_property` 开放根组件 `mask`（直接非 group 子对象 ID，传 `""` / `null` 清除）和 `reversedMask`（布尔；无 `mask` 时拒绝设为 `true`，清除 `mask` 时同步置 `false`），补齐 `describeObject` 输出、撤销栈快照及 XML / `external_reload` 校验（并修正在根组件 XML 校验时跳过不序列化的 `id`/`name`）。
+- `VERIFIED_TEXT_KEYS`、`textStyle`、`validatedTextStyle`、`insertText`、`setTextStyle` 与 `xmlNodeValues` 补齐布尔属性 `singleLine`。
+- `replace_object_resource` 拆分 `expectedType` 断言与实际资源类型校验，在 CLI `--help`、MCP docstring 与插件错误消息中明确 `expectedType` 指目标包资源类型（`image` / `component`），而非宿主对象类型（如 `loader`）。
+- 已在 FairyGUI Editor `6.1.4` / macOS 隔离副本上验证 `mask`、`reversedMask`、`singleLine`（均通过 `--save --external-reload`）及各负路径与报错文案；Windows 环境未验证。
