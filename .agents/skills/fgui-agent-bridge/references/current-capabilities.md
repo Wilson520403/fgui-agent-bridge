@@ -4,7 +4,7 @@
 
 ## 版本与通道
 
-- Bridge 版本：`0.8.28`
+- Bridge 版本：`0.8.29`
 - FairyGUI 插件 ID：`com.fgui.agent-bridge`
 - 代码真源：独立公开仓库；业务工程只安装插件与 Skill 快照
 - 队列协议：`1.0`
@@ -12,6 +12,7 @@
 - MCP 工具数：76，含 List 条目读取/整批更新、List/Loader 直接创建，以及 List/Group 布局、Relation、gearDisplay、Controller、资源引用图、全工程引用替换、图集约束分析、包级发布设置写入、带外图集标记纠正、Transition 只读校验与关键帧写入、分支列举/创建/切换，以及未使用/重复资源审计、文本对象创建、实例级扩展 override、包资源管理（删除/改名/移动/复制）工具；`fgui_status` 和 `fgui_use_project` 为 Python 本地能力
 - 传输：MCP stdio；底层为目标工程 `.agent/` 下的本地 JSON 文件队列
 - 运行时目录：`.agent/requests`、`.agent/processing`、`.agent/responses`、`.agent/status.json`、`.agent/bridge.log`
+- 0.8.29 起插件失焦时重新启用后台更新，心跳可附带 `editorPid`。Windows 唤醒优先核对工程目录、PID 和可执行文件，缺少有效 PID 时按工程窗口名与可执行文件匹配（无法区分同名工程）。进程存活不代表队列可响应，仍以 `ping` 为准。
 - `.agent/` 是运行时数据，不纳入 Git
 
 ## MCP 工具签名

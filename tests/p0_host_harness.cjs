@@ -2926,6 +2926,23 @@ test('replaceObjectResource explains expectedType is target package resource typ
  );
 });
 
+test('focus loss restores background updates and a locked heartbeat retries next tick',()=>{
+ const application=ctx.CS.UnityEngine.Application;
+ application.runInBackground=false;
+ ctx.onFocusChanged(false);
+ assert.equal(application.runInBackground,true);
+ vm.runInContext('initialized=true;editorPid=42;',ctx);
+ let attempts=0,writtenPid;
+ ctx.writeJsonAtomic=(_,status)=>{
+  if(++attempts===1)throw Error('sharing violation');
+  writtenPid=status.editorPid;
+ };
+ ctx.writeStatus();
+ ctx.writeStatus();
+ assert.equal(attempts,2);
+ assert.equal(writtenPid,42);
+});
+
 test('onUpdate polls requests on wall-clock interval even when frame count has not hit modulo',()=>{
  let polled=0;
  const origPoll=ctx.pollRequests;

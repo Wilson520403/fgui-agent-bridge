@@ -11,7 +11,7 @@ const IOSearchOption = CS.System.IO.SearchOption;
 const App = FairyEditor.App;
 const previousRunInBackground = UnityEngine.Application.runInBackground;
 UnityEngine.Application.runInBackground = true;
-const BRIDGE_VERSION = "0.8.28";
+const BRIDGE_VERSION = "0.8.29";
 const PROTOCOL_VERSION = "1.0";
 const POLL_INTERVAL_FRAMES = 6;
 const POLL_MAX_INTERVAL_MS = 250;
@@ -25,6 +25,7 @@ const agentRedoStack = [];
 let frameCount = 0;
 let lastPollMs = 0;
 let lastStatusWrittenMs = 0;
+let editorPid;
 let queueRoot = "";
 let requestFolder = "";
 let processingFolder = "";
@@ -69,6 +70,10 @@ function initializeBridge() {
     ensureDirectory(responseFolder);
     sweepStaleQueueFiles();
     initialized = true;
+    try {
+        editorPid = CS.System.Diagnostics.Process.GetCurrentProcess().Id;
+    }
+    catch (_) { /* 部分宿主没有导出 Process，仍允许旧版窗口匹配。 */ }
     lastPollMs = 0;
     appendLog(`bridge initialized: ${App.project.basePath}`);
     writeStatus();
@@ -79,8 +84,9 @@ function writeJsonAtomic(path, data) {
     const tempPath = `${path}.tmp`;
     IOFile.WriteAllText(tempPath, JSON.stringify(data, null, 2));
     if (IOFile.Exists(path))
-        IOFile.Delete(path);
-    IOFile.Move(tempPath, path);
+        IOFile.Replace(tempPath, path, null);
+    else
+        IOFile.Move(tempPath, path);
 }
 function isStaleFile(path) {
     try {
@@ -109,8 +115,9 @@ function writeStatus() {
     if (!initialized || !App.project || !App.project.opened)
         return;
     const activeDoc = App.activeDoc;
-    writeJsonAtomic(statusFile, {
+    const status = {
         online: true,
+        editorPid,
         bridgeVersion: BRIDGE_VERSION,
         protocolVersion: PROTOCOL_VERSION,
         publishInProgress,
@@ -178,8 +185,15 @@ function writeStatus() {
             "query_references", "query_dependencies", "find_unused", "find_duplicate", "replace_references",
             "list_branches", "create_branch", "switch_branch"
         ]
-    });
+    };
     lastStatusWrittenMs = Date.now();
+    try {
+        writeJsonAtomic(statusFile, status);
+    }
+    catch (error) {
+        // Windows 读者可能短暂占用文件，保留上次心跳，下个周期重试。
+        appendLog(`status write failed: ${error}`);
+    }
 }
 function describeProject() {
     const project = App.project;
@@ -10204,6 +10218,11 @@ function onUpdate() {
     if (now - lastStatusWrittenMs >= STATUS_MIN_INTERVAL_MS)
         writeStatus();
 }
+function onFocusChanged(focused) {
+    // Win11 下 6.1.4 在失焦时会先重置此值，此后 onUpdate 也会暂停。
+    if (!focused)
+        UnityEngine.Application.runInBackground = true;
+}
 function onProjectOpened() {
     initializeBridge();
 }
@@ -10214,6 +10233,7 @@ function onProjectClosed() {
     lastPollMs = 0;
 }
 App.add_onUpdate(onUpdate);
+UnityEngine.Application.add_focusChanged(onFocusChanged);
 App.add_onProjectOpened(onProjectOpened);
 App.add_onProjectClosed(onProjectClosed);
 let pluginInfo = null;
@@ -10227,6 +10247,7 @@ for (let i = 0; i < App.pluginManager.allPlugins.Count; i++) {
 if (pluginInfo) {
     pluginInfo.onDestroy = () => {
         App.remove_onUpdate(onUpdate);
+        UnityEngine.Application.remove_focusChanged(onFocusChanged);
         App.remove_onProjectOpened(onProjectOpened);
         App.remove_onProjectClosed(onProjectClosed);
         UnityEngine.Application.runInBackground = previousRunInBackground;

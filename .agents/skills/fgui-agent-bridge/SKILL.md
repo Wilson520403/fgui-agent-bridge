@@ -43,6 +43,7 @@ description: 当通过 MCP、CLI 或源码使用和维护独立 FGUI Agent Bridg
 1. 使用 `fgui_status` 查看当前会话是否已选择工程、编辑器是否在线、插件版本是否匹配以及心跳年龄；它不会唤醒编辑器。
 2. 工程未选择时调用 `fgui_use_project`，参数可为 `.fairy` 文件、FairyGUI 工程目录或包含 `FairyGUI/FairyGUI.fairy` 的仓库目录。
 3. 需要唤醒或验证编辑器时调用 `fgui_ping`。不要把“请求已写入队列”当作 FairyGUI 已完成。
+   Windows 心跳超时不代表工程已关闭。0.8.29 起客户端会优先唤醒已有窗口。仍超时时先切回对应工程、检查 `.agent/bridge.log` 和插件版本，避免重复启动。
 4. 不知道包名时先 `fgui_list_packages`；不知道资源时用 `fgui_list_items`。
 5. 打开组件后先确认活动文档，再读取对象树。修改优先使用稳定对象 ID，其次对象路径；只有名称唯一时才使用名称。
 

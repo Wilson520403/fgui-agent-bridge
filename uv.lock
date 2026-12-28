@@ -253,16 +253,18 @@ wheels = [
 
 [[package]]
 name = "fairygui-agent-bridge"
-version = "0.8.28"
+version = "0.8.29"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },
+    { name = "pywin32", marker = "sys_platform == 'win32'" },
     { name = "typing-extensions" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "mcp", specifier = ">=1.27,<2" },
+    { name = "pywin32", marker = "sys_platform == 'win32'", specifier = ">=310" },
     { name = "typing-extensions", specifier = ">=4.12" },
 ]
 

@@ -295,7 +295,7 @@ class BridgeClient:
             self._validate_status(status)
             return status
 
-        self.launcher.wake(context.project_file)
+        self.launcher.wake(context.project_file, status=status)
         activate_deadline = time.monotonic() + 2.0
         while time.monotonic() < activate_deadline:
             status = self.read_status()
@@ -304,7 +304,7 @@ class BridgeClient:
                 return status
             time.sleep(0.1)
 
-        self.launcher.wake(context.project_file, open_project=True)
+        self.launcher.wake(context.project_file, open_project=True, status=status)
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
             status = self.read_status()
@@ -320,7 +320,7 @@ class BridgeClient:
                 "并确认 FGUI Agent Bridge 插件已加载。"
             )
         raise BridgeError(
-            f"FairyGUI Agent Bridge 心跳仍未恢复（{age:.1f} 秒）。请检查 FairyGUI 编辑器控制台。"
+            f"FairyGUI Agent Bridge 心跳仍未恢复（{age:.1f} 秒）。请将工程窗口切到前台并检查编辑器控制台。"
         )
 
     def call_raw(
@@ -414,7 +414,7 @@ class BridgeClient:
             if response is not None:
                 return response
             if not woke_again and time.monotonic() >= wake_again_at:
-                self.launcher.wake(context.project_file)
+                self.launcher.wake(context.project_file, status=status)
                 woke_again = True
             time.sleep(0.05)
 

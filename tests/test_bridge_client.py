@@ -9,10 +9,11 @@ import time
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from fairygui_agent import __version__
 from fairygui_agent.bridge_client import REQUIRED_CAPABILITIES, BridgeClient, BridgeError
+from fairygui_agent.editor_launcher import EditorLauncher
 from fairygui_agent.project_locator import ProjectLocator
 
 
@@ -57,6 +58,33 @@ def _make_client(
 
 
 class TestBridgeClientTimeout(unittest.TestCase):
+    def test_windows_wake_never_relaunches_a_stalled_editor(self) -> None:
+        gui, processes = MagicMock(error=OSError), MagicMock()
+        processes.GetModuleFileNameEx.return_value = "FairyGUI-Editor.exe"
+        processes.GetWindowThreadProcessId.return_value = (1, 42)
+        gui.FindWindowEx.side_effect = [123, 123, 0, 0, 0]
+        gui.SetForegroundWindow.side_effect = OSError("foreground denied")
+        project = Path("sample.fairy").resolve()
+        status = {"project": {"basePath": str(project.parent)}, "editorPid": 42}
+        launcher = EditorLauncher(__file__)
+        with (
+            patch("sys.platform", "win32"),
+            patch.dict("sys.modules", win32gui=gui, win32process=processes,
+                       win32api=MagicMock(), win32con=MagicMock(), winerror=MagicMock()),
+            patch("subprocess.Popen") as start,
+            patch("os.startfile", create=True) as startfile,
+        ):
+            self.assertTrue(launcher.wake(project, status=status, open_project=True))
+            gui.PostMessage.assert_called_once()
+            self.assertTrue(launcher.wake(project, open_project=True))  # 旧插件
+            self.assertTrue(launcher.wake(project, status=status, open_project=True))  # 暂无窗口
+            self.assertFalse(launcher.wake(project))  # 等待响应时不能启动空白编辑器
+            start.assert_not_called()
+            startfile.assert_not_called()
+            processes.GetModuleFileNameEx.return_value = "other.exe"  # PID 已被复用
+            self.assertTrue(launcher.wake(project, status=status, open_project=True))
+            self.assertEqual(start.call_args.args[0], [__file__, str(project)])
+
     def test_timeout_cleans_unclaimed_request_and_warns(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

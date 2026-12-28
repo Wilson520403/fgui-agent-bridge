@@ -9,7 +9,7 @@ Enable AI coding assistants to inspect and edit running FairyGUI Editor projects
 
 FairyGUI Agent Bridge provides tools for component creation, UI layout, asset management, animations, and publishing. Any MCP stdio client can invoke these tools directly, or you can run the CLI standalone without an AI client.
 
-**Current Version: 0.8.28** · **76 MCP Tools** · **Primary Verified Environment: FairyGUI Editor 6.1.4 / macOS**
+**Current Version: 0.8.29** · **76 MCP Tools** · **Primary Verified Environment: FairyGUI Editor 6.1.4 / macOS**
 
 [Quick Start](#quick-start) · [Usage Examples](#usage-examples) · [Tool & Behavior Reference (zh-CN)](docs/usage.md) · [Compatibility](#compatibility-and-scope) · [Contributing](#contributing)
 
@@ -95,6 +95,8 @@ uv run fgui-agent --project /ABSOLUTE/PATH/TO/FAIRYGUI-PROJECT packages
 ```
 
 `status` reads the latest heartbeat; `ping` waits for a live response from the editor. Check that the plugin/bridge versions match and that the reported project path and package list look right.
+
+On Windows, update both the client and the project plugin to 0.8.29 or later and reopen the project. The plugin keeps polling after focus loss. If the heartbeat expires, the client tries to restore the existing window and skips launching another instance when it detects the running editor for that project. If the timeout persists, switch to the editor and check `.agent/bridge.log`.
 
 **4. Connect an MCP client (optional)**
 
